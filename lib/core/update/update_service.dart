@@ -82,7 +82,8 @@ class UpdateService {
         );
       }
 
-      final jsonMap = jsonDecode(resp.body) as Map<String, dynamic>;
+      final bodyText = utf8.decode(resp.bodyBytes).replaceFirst('\uFEFF', '').trim();
+      final jsonMap = jsonDecode(bodyText) as Map<String, dynamic>;
       final info = UpdateInfo.fromJson(jsonMap);
 
       if (info.buildNumber > currentBuild && info.apkUrl.isNotEmpty) {

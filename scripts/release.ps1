@@ -65,7 +65,8 @@ $VersionObj = @{
     notes       = $Notes
 }
 $VersionPath = Join-Path $OutDir "version.json"
-$VersionObj | ConvertTo-Json | Set-Content -Path $VersionPath -Encoding UTF8
+$VersionJsonText = $VersionObj | ConvertTo-Json
+[IO.File]::WriteAllText($VersionPath, $VersionJsonText, [System.Text.UTF8Encoding]::new($false))
 
 Write-Host "=== Tao GitHub Release $Tag ===" -ForegroundColor Cyan
 $ReleaseBody = @{

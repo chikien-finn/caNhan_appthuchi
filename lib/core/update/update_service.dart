@@ -65,7 +65,10 @@ class UpdateService {
 
     try {
       final resp = await http
-          .get(Uri.parse(latestVersionJsonUrl))
+          .get(
+            Uri.parse(latestVersionJsonUrl),
+            headers: const {'Cache-Control': 'no-cache'},
+          )
           .timeout(const Duration(seconds: 8));
 
       if (resp.statusCode == 404) {
@@ -125,7 +128,9 @@ class UpdateService {
       }
 
       final tempDir = await getTemporaryDirectory();
-      final apkFile = File(p.join(tempDir.path, 'SoThuChi-update.apk'));
+      final apkFile = File(
+        p.join(tempDir.path, 'SoThuChi-update-${info.buildNumber}.apk'),
+      );
       if (await apkFile.exists()) {
         await apkFile.delete();
       }

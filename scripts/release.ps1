@@ -77,20 +77,24 @@ $ReleaseBody = @{
 } | ConvertTo-Json
 
 $ReleaseResp = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$Repo/releases" -Headers $Headers -Body $ReleaseBody -ContentType "application/json; charset=utf-8"
-$UploadBase = $ReleaseResp.upload_url -replace "\{\?name,label\}$", ""
+$UploadBase = $ReleaseResp.upload_url -replace "\{.*\}$", ""
+$ApkUploadUrl = "${UploadBase}?name=SoThuChi-arm64.apk"
+$JsonUploadUrl = "${UploadBase}?name=version.json"
 
 Write-Host "=== Upload SoThuChi-arm64.apk ===" -ForegroundColor Cyan
-curl.exe -sS -X POST `
+curl.exe -fsS -X POST `
     -H "Authorization: Bearer $Token" `
     -H "Content-Type: application/vnd.android.package-archive" `
     --data-binary "@$ApkDest" `
-    "$UploadBase?name=SoThuChi-arm64.apk" | Out-Null
+    "$ApkUploadUrl" | Out-Null
+if ($LASTEXITCODE -ne 0) { exit 1 }
 
 Write-Host "=== Upload version.json ===" -ForegroundColor Cyan
-curl.exe -sS -X POST `
+curl.exe -fsS -X POST `
     -H "Authorization: Bearer $Token" `
     -H "Content-Type: application/json" `
     --data-binary "@$VersionPath" `
-    "$UploadBase?name=version.json" | Out-Null
+    "$JsonUploadUrl" | Out-Null
+if ($LASTEXITCODE -ne 0) { exit 1 }
 
 Write-Host "HOAN TAT! Ban $Tag (build $BuildNumber) da len GitHub Releases." -ForegroundColor Green

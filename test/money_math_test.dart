@@ -1,6 +1,8 @@
 import 'package:decimal/decimal.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:so_thu_chi/core/math/money_math.dart';
+import 'package:so_thu_chi/core/math/thousand_separator_formatter.dart';
 
 void main() {
   group('MoneyMath precision tests', () {
@@ -29,6 +31,32 @@ void main() {
       final big1 = Decimal.parse('999999999999999.123456');
       final big2 = Decimal.parse('0.876544');
       expect(big1 + big2, Decimal.parse('1000000000000000'));
+    });
+  });
+
+  group('ThousandSeparatorInputFormatter tests', () {
+    final formatter = ThousandSeparatorInputFormatter();
+
+    test('formats integer and preserves trailing decimal dot or fraction', () {
+      var res = formatter.formatEditUpdate(
+        const TextEditingValue(text: '20000'),
+        const TextEditingValue(
+          text: '200000',
+          selection: TextSelection.collapsed(offset: 6),
+        ),
+      );
+      expect(res.text, '200,000');
+      expect(res.selection.baseOffset, 7);
+
+      res = formatter.formatEditUpdate(
+        res,
+        const TextEditingValue(
+          text: '200,000.05',
+          selection: TextSelection.collapsed(offset: 10),
+        ),
+      );
+      expect(res.text, '200,000.05');
+      expect(MoneyMath.tryParse(res.text), Decimal.parse('200000.05'));
     });
   });
 }

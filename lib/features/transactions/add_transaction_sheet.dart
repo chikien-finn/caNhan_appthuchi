@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/math/money_math.dart';
+import '../../core/math/thousand_separator_formatter.dart';
 import '../../core/providers/app_providers.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/currency_model.dart';
@@ -40,8 +41,12 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     final ex = widget.existing;
     _type = ex?.type ?? TransactionType.expense;
     if (ex != null) {
-      _amountCtrl.text = ex.amount.toString();
-      _rateCtrl.text = ex.exchangeRate.toString();
+      _amountCtrl.text = ThousandSeparatorInputFormatter.formatRawString(
+        ex.amount.toString(),
+      );
+      _rateCtrl.text = ThousandSeparatorInputFormatter.formatRawString(
+        ex.exchangeRate.toString(),
+      );
       _noteCtrl.text = ex.note;
       _selectedCategoryId = ex.categoryId;
       _selectedCurrency = ex.currencyCode;
@@ -64,7 +69,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           orElse: () => curs.first,
         );
         _selectedCurrency = cur.code;
-        _rateCtrl.text = cur.rateToBase.toString();
+        _rateCtrl.text = ThousandSeparatorInputFormatter.formatRawString(
+          cur.rateToBase.toString(),
+        );
       }
       _loading = false;
     });
@@ -224,9 +231,10 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
+                          inputFormatters: [ThousandSeparatorInputFormatter()],
                           decoration: const InputDecoration(
                             labelText: 'Số tiền (giữ cả số lẻ)',
-                            hintText: 'vd: 150000.5',
+                            hintText: 'vd: 150,000.5',
                           ),
                           onChanged: (_) => setState(() {}),
                         ),
@@ -252,7 +260,10 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                             );
                             setState(() {
                               _selectedCurrency = val;
-                              _rateCtrl.text = cur.rateToBase.toString();
+                              _rateCtrl.text =
+                                  ThousandSeparatorInputFormatter.formatRawString(
+                                cur.rateToBase.toString(),
+                              );
                             });
                           },
                         ),
@@ -266,6 +277,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      inputFormatters: [ThousandSeparatorInputFormatter()],
                       decoration: InputDecoration(
                         labelText: 'Tỷ giá 1 $_selectedCurrency → VND',
                         helperText: _previewBaseAmount != null

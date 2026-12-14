@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/math/money_math.dart';
+import '../../core/math/thousand_separator_formatter.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/update/update_dialog.dart';
 import '../../core/update/update_service.dart';
@@ -60,7 +61,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final symbolCtrl = TextEditingController(text: existing?.symbol ?? '');
     final rateCtrl = TextEditingController(
-      text: existing?.rateToBase.toString() ?? '',
+      text: existing != null
+          ? ThousandSeparatorInputFormatter.formatRawString(
+              existing.rateToBase.toString(),
+            )
+          : '',
     );
 
     final ok = await showDialog<bool>(
@@ -92,6 +97,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             TextField(
               controller: rateCtrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [ThousandSeparatorInputFormatter()],
               decoration: const InputDecoration(
                 labelText: 'Tỷ giá quy đổi về VND',
               ),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/math/money_math.dart';
+import '../../core/math/thousand_separator_formatter.dart';
 import '../../core/providers/app_providers.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/salary_model.dart';
@@ -24,7 +25,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
   SalaryMode _mode = SalaryMode.monthly;
 
   // Chế độ 1: Lương tháng
-  final _baseSalaryCtrl = TextEditingController(text: '15000000');
+  final _baseSalaryCtrl = TextEditingController(text: '15,000,000');
   final _stdDaysCtrl = TextEditingController(text: '26');
   final _actualDaysCtrl = TextEditingController(text: '26');
   final _hoursPerDayCtrl = TextEditingController(text: '8');
@@ -33,13 +34,13 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
   final _otHolidayCtrl = TextEditingController(text: '0');
 
   // Chế độ 2: Theo giờ / ca / sản phẩm
-  final _unitPriceCtrl = TextEditingController(text: '100000');
+  final _unitPriceCtrl = TextEditingController(text: '100,000');
   final _quantityCtrl = TextEditingController(text: '160');
   final _otQtyCtrl = TextEditingController(text: '0');
   final _otMultiCtrl = TextEditingController(text: '1.5');
 
   // Chế độ 3: Net -> Gross
-  final _targetNetCtrl = TextEditingController(text: '20000000');
+  final _targetNetCtrl = TextEditingController(text: '20,000,000');
 
   // Chung: Phụ cấp, Thưởng, Phạt, Tạm ứng
   final _allowanceCtrl = TextEditingController(text: '0');
@@ -56,8 +57,8 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
 
   bool _applyTax = true;
   bool _exemptOtTax = true;
-  final _personalDedCtrl = TextEditingController(text: '11000000');
-  final _depDedCtrl = TextEditingController(text: '4400000');
+  final _personalDedCtrl = TextEditingController(text: '11,000,000');
+  final _depDedCtrl = TextEditingController(text: '4,400,000');
   final _depCountCtrl = TextEditingController(text: '0');
 
   SalaryBreakdown? _result;
@@ -619,6 +620,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     return TextField(
       controller: ctrl,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [ThousandSeparatorInputFormatter()],
       decoration: InputDecoration(labelText: label),
       onChanged: (_) => _calculate(),
     );

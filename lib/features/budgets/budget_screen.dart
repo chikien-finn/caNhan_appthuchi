@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/math/money_math.dart';
+import '../../core/math/thousand_separator_formatter.dart';
 import '../../core/providers/app_providers.dart';
 import '../../data/models/budget_model.dart';
 import '../../data/models/category_model.dart';
@@ -46,7 +47,11 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
 
     int selectedCatId = existing?.budget.categoryId ?? cats.first.id!;
     final limitCtrl = TextEditingController(
-      text: existing?.budget.limitAmount.toString() ?? '',
+      text: existing != null
+          ? ThousandSeparatorInputFormatter.formatRawString(
+              existing.budget.limitAmount.toString(),
+            )
+          : '',
     );
     final warnCtrl = TextEditingController(
       text: (existing?.budget.warningPercent ?? 80).toString(),
@@ -91,9 +96,10 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    inputFormatters: [ThousandSeparatorInputFormatter()],
                     decoration: const InputDecoration(
                       labelText: 'Hạn mức tháng (VND)',
-                      hintText: 'vd: 5000000',
+                      hintText: 'vd: 5,000,000',
                     ),
                   ),
                   const SizedBox(height: CommonStyle.gapSm),

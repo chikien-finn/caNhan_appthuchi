@@ -49,6 +49,19 @@ class CurrencyRepository {
     );
   }
 
+  Future<void> setDefault(String code) async {
+    final db = await _appDb.database;
+    await db.transaction((txn) async {
+      await txn.update('currencies', {'is_default': 0});
+      await txn.update(
+        'currencies',
+        {'is_default': 1},
+        where: 'code = ?',
+        whereArgs: [code],
+      );
+    });
+  }
+
   Future<int> delete(String code) async {
     final db = await _appDb.database;
     return db.delete(

@@ -347,26 +347,46 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           children: [
             const Text('Lương & Ngày công', style: CommonStyle.sectionTitle),
             const SizedBox(height: CommonStyle.gapSm),
-            _numField(_baseSalaryCtrl, 'Lương cơ bản / thỏa thuận (VND)'),
-            const SizedBox(height: CommonStyle.gapSm),
-            Row(
-              children: [
-                Expanded(child: _numField(_stdDaysCtrl, 'Công chuẩn')),
-                const SizedBox(width: CommonStyle.gapSm),
-                Expanded(child: _numField(_actualDaysCtrl, 'Công thực tế')),
-                const SizedBox(width: CommonStyle.gapSm),
-                Expanded(child: _numField(_hoursPerDayCtrl, 'Giờ/ngày')),
-              ],
+            _numField(
+              _baseSalaryCtrl,
+              'Lương cơ bản / thỏa thuận (VND)',
+              helper: 'Mức lương tháng theo hợp đồng trước khi cộng OT/phụ cấp',
             ),
-            const SizedBox(height: CommonStyle.gapSm),
-            Row(
-              children: [
-                Expanded(child: _numField(_otNormalCtrl, 'OT thường (1.5x)')),
-                const SizedBox(width: CommonStyle.gapSm),
-                Expanded(child: _numField(_otWeekendCtrl, 'OT T7/CN (2x)')),
-                const SizedBox(width: CommonStyle.gapSm),
-                Expanded(child: _numField(_otHolidayCtrl, 'OT Lễ (3x)')),
-              ],
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _stdDaysCtrl,
+              'Số ngày công chuẩn trong tháng',
+              helper: 'Số ngày làm việc quy định (thường là 26 ngày)',
+            ),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _actualDaysCtrl,
+              'Số ngày công đi làm thực tế',
+              helper: 'Có thể nhập số lẻ, ví dụ: 24.5 ngày',
+            ),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _hoursPerDayCtrl,
+              'Số giờ làm 1 ngày',
+              helper: 'Thường là 8 giờ, dùng để chia ra đơn giá 1 giờ tăng ca',
+            ),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _otNormalCtrl,
+              'Giờ tăng ca ngày thường (hệ số 1.5x)',
+              helper: 'Nhân 150% lương giờ',
+            ),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _otWeekendCtrl,
+              'Giờ tăng ca Thứ 7 / Chủ nhật (hệ số 2.0x)',
+              helper: 'Nhân 200% lương giờ',
+            ),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _otHolidayCtrl,
+              'Giờ tăng ca ngày Lễ / Tết (hệ số 3.0x)',
+              helper: 'Nhân 300% lương giờ',
             ),
           ],
         ),
@@ -386,20 +406,24 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
               style: CommonStyle.sectionTitle,
             ),
             const SizedBox(height: CommonStyle.gapSm),
-            Row(
-              children: [
-                Expanded(child: _numField(_unitPriceCtrl, 'Đơn giá (VND)')),
-                const SizedBox(width: CommonStyle.gapSm),
-                Expanded(child: _numField(_quantityCtrl, 'Số lượng / giờ')),
-              ],
+            _numField(
+              _unitPriceCtrl,
+              'Đơn giá mỗi giờ / ca / sản phẩm (VND)',
             ),
-            const SizedBox(height: CommonStyle.gapSm),
-            Row(
-              children: [
-                Expanded(child: _numField(_otQtyCtrl, 'Số lượng tăng ca')),
-                const SizedBox(width: CommonStyle.gapSm),
-                Expanded(child: _numField(_otMultiCtrl, 'Hệ số tăng ca')),
-              ],
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _quantityCtrl,
+              'Số lượng giờ / ca / sản phẩm làm được',
+            ),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _otQtyCtrl,
+              'Số lượng làm thêm (tăng ca)',
+            ),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _otMultiCtrl,
+              'Hệ số nhân tăng ca (vd: 1.5)',
             ),
           ],
         ),
@@ -416,7 +440,11 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           children: [
             const Text('Lương Net mong muốn', style: CommonStyle.sectionTitle),
             const SizedBox(height: CommonStyle.gapSm),
-            _numField(_targetNetCtrl, 'Thu nhập thực nhận Net (VND)'),
+            _numField(
+              _targetNetCtrl,
+              'Thu nhập thực nhận Net (VND)',
+              helper: 'App sẽ tính ngược ra mức Gross công ty cần trả cho bạn',
+            ),
           ],
         ),
       ),
@@ -435,20 +463,16 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
               style: CommonStyle.sectionTitle,
             ),
             const SizedBox(height: CommonStyle.gapSm),
-            Row(
-              children: [
-                Expanded(child: _numField(_allowanceCtrl, 'Phụ cấp')),
-                const SizedBox(width: CommonStyle.gapSm),
-                Expanded(child: _numField(_bonusCtrl, 'Thưởng')),
-              ],
-            ),
-            const SizedBox(height: CommonStyle.gapSm),
-            Row(
-              children: [
-                Expanded(child: _numField(_penaltyCtrl, 'Phạt / Trừ khác')),
-                const SizedBox(width: CommonStyle.gapSm),
-                Expanded(child: _numField(_advanceCtrl, 'Đã tạm ứng')),
-              ],
+            _numField(_allowanceCtrl, 'Phụ cấp (ăn trưa, xăng xe, điện thoại...)'),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(_bonusCtrl, 'Tiền thưởng / Hoa hồng'),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(_penaltyCtrl, 'Tiền phạt / Khấu trừ khác'),
+            const SizedBox(height: CommonStyle.gapMd),
+            _numField(
+              _advanceCtrl,
+              'Đã tạm ứng trước trong tháng',
+              helper: 'Khoản này sẽ trừ vào số tiền thực lĩnh cuối kỳ',
             ),
           ],
         ),
@@ -475,20 +499,21 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             if (_applyInsurance) ...[
               _numField(
                 _insBaseCtrl,
-                'Lương đóng BH (bỏ trống = theo lương chính)',
+                'Lương đóng bảo hiểm (VND)',
+                helper: 'Bỏ trống = tính theo lương chính; nếu đóng mức khác thì nhập vào đây',
               ),
-              const SizedBox(height: CommonStyle.gapSm),
+              const SizedBox(height: CommonStyle.gapMd),
               Row(
                 children: [
                   Expanded(child: _numField(_bhxhCtrl, 'BHXH (%)')),
                   const SizedBox(width: CommonStyle.gapSm),
                   Expanded(child: _numField(_bhytCtrl, 'BHYT (%)')),
-                  const SizedBox(width: CommonStyle.gapSm),
-                  Expanded(child: _numField(_bhtnCtrl, 'BHTN (%)')),
                 ],
               ),
+              const SizedBox(height: CommonStyle.gapMd),
+              _numField(_bhtnCtrl, 'Bảo hiểm thất nghiệp - BHTN (%)'),
             ],
-            const Divider(),
+            const Divider(height: 24),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Tính Thuế TNCN lũy tiến 7 bậc'),
@@ -509,14 +534,23 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                     _calculate();
                   },
                 ),
-              Row(
-                children: [
-                  Expanded(child: _numField(_personalDedCtrl, 'Giảm trừ bản thân')),
-                  const SizedBox(width: CommonStyle.gapSm),
-                  Expanded(child: _numField(_depDedCtrl, 'Mỗi người PT')),
-                  const SizedBox(width: CommonStyle.gapSm),
-                  Expanded(child: _numField(_depCountCtrl, 'Số người PT')),
-                ],
+              const SizedBox(height: CommonStyle.gapSm),
+              _numField(
+                _personalDedCtrl,
+                'Giảm trừ bản thân (VND)',
+                helper: 'Phần thu nhập miễn thuế mặc định cho bản thân (11,000,000₫)',
+              ),
+              const SizedBox(height: CommonStyle.gapMd),
+              _numField(
+                _depDedCtrl,
+                'Giảm trừ mỗi người phụ thuộc (VND)',
+                helper: 'Mỗi con nhỏ / cha mẹ đã đăng ký được trừ thêm (4,400,000₫)',
+              ),
+              const SizedBox(height: CommonStyle.gapMd),
+              _numField(
+                _depCountCtrl,
+                'Số người phụ thuộc',
+                helper: 'Nhập số người (vd: 0, 1, 2...)',
               ),
             ],
           ],
@@ -616,12 +650,20 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     );
   }
 
-  Widget _numField(TextEditingController ctrl, String label) {
+  Widget _numField(
+    TextEditingController ctrl,
+    String label, {
+    String? helper,
+  }) {
     return TextField(
       controller: ctrl,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [ThousandSeparatorInputFormatter()],
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: helper,
+        helperMaxLines: 2,
+      ),
       onChanged: (_) => _calculate(),
     );
   }

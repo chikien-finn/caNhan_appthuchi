@@ -252,10 +252,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: SegmentedButton<ThemeMode>(
                 segments: const [
                   ButtonSegment(
-                    value: ThemeMode.system,
-                    label: Text('Hệ thống'),
-                  ),
-                  ButtonSegment(
                     value: ThemeMode.light,
                     label: Text('Sáng'),
                   ),
@@ -264,7 +260,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     label: Text('Tối'),
                   ),
                 ],
-                selected: {themeMode},
+                selected: {
+                  themeMode == ThemeMode.light ? ThemeMode.light : ThemeMode.dark,
+                },
                 onSelectionChanged: (set) {
                   ref.read(themeModeProvider.notifier).setMode(set.first);
                 },
@@ -311,26 +309,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
           ),
-          Card(
-            child: Column(
-              children: _currencies.map((c) {
-                return ListTile(
-                  title: Text('${c.code} - ${c.name} (${c.symbol})'),
-                  subtitle: Text(
-                    c.isDefault
-                        ? 'Tiền tệ mặc định'
-                        : '1 ${c.code} = ${MoneyMath.formatDecimal(c.rateToBase, symbol: '₫')}',
-                  ),
-                  trailing: c.isDefault
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => _addOrEditCurrency(c),
+          if (_currencies.isNotEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(CommonStyle.cardPadding),
+                child: Builder(
+                  builder: (context) {
+                    final defaultCur = _currencies.firstWhere(
+                      (c) => c.isDefault,
+                      orElse: () => _currencies.first,
+                    );
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          initialValue: defaultCur.code,
+                          decoration: const InputDecoration(
+                            labelText: 'Tiền tệ mặc định',
+                          ),
+                          items: _currencies
+                              .map(
+                                (c) => DropdownMenuItem(
+                                  value: c.code,
+                                  child: Text('${c.code} - ${c.name} (${c.symbol})'),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (code) async {
+                            if (code == null || code == defaultCur.code) return;
+                            await ref
+                                .read(currencyRepoProvider)
+                                .setDefault(code);
+                            ref.read(dataVersionProvider.notifier).state++;
+                            _load();
+                          },
                         ),
-                );
-              }).toList(),
+                        if (defaultCur.code != 'VND') ...[
+                          const SizedBox(height: CommonStyle.gapSm),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Tỷ giá: 1 ${defaultCur.code} = ${MoneyMath.formatDecimal(defaultCur.rateToBase, symbol: '₫')}',
+                                style: CommonStyle.subtleCaption,
+                              ),
+                              TextButton.icon(
+                                onPressed: () => _addOrEditCurrency(defaultCur),
+                                icon: const Icon(Icons.edit_outlined, size: 16),
+                                label: const Text('Sửa tỷ giá'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ),
             ),
-          ),
           const SizedBox(height: CommonStyle.gapLg),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -344,7 +380,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
           Card(
-            child: Column(
+            child: ExpansionTile(
+              title: Text('Quản lý danh mục (${_categories.length})'),
               children: _categories.map((cat) {
                 return ListTile(
                   leading: Icon(
@@ -372,22 +409,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: CommonStyle.gapLg),
-          const Text('Ứng dụng & Cập nhật', style: CommonStyle.sectionTitle),
+          const Text('Cập nhật', style: CommonStyle.sectionTitle),
           const SizedBox(height: CommonStyle.gapXs),
           Card(
             child: ListTile(
               leading: const Icon(Icons.system_update_outlined),
-              title: const Text('Kiểm tra bản cập nhật mới'),
-              subtitle: Text(
-                _appVersion.isEmpty ? 'Đang kiểm tra...' : 'Hiện tại: $_appVersion',
-              ),
+              title: const Text('Kiểm tra cập nhật'),
               trailing: _checkingUpdate
                   ? const SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.chevron_right),
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_appVersion.isNotEmpty)
+                          Text(
+                            _appVersion,
+                            style: CommonStyle.subtleCaption,
+                          ),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.chevron_right),
+                      ],
+                    ),
               onTap: _checkingUpdate ? null : _handleCheckUpdate,
             ),
           ),

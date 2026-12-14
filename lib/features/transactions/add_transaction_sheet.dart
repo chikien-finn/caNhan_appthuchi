@@ -7,7 +7,6 @@ import '../../core/math/money_math.dart';
 import '../../core/math/thousand_separator_formatter.dart';
 import '../../core/providers/app_providers.dart';
 import '../../data/models/category_model.dart';
-import '../../data/models/currency_model.dart';
 import '../../data/models/transaction_model.dart';
 import '../../styles/index.dart';
 
@@ -28,9 +27,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   final _noteCtrl = TextEditingController();
 
   List<CategoryModel> _categories = [];
-  List<CurrencyModel> _currencies = [];
   int? _selectedCategoryId;
   String _selectedCurrency = 'VND';
+  String _selectedSymbol = '₫';
   DateTime _selectedDate = DateTime.now();
   bool _loading = true;
   bool _saving = false;
@@ -61,17 +60,25 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     if (!mounted) return;
     setState(() {
       _categories = cats;
-      _currencies = curs;
       _syncCategoryDefault();
-      if (widget.existing == null && curs.isNotEmpty) {
-        final cur = curs.firstWhere(
-          (c) => c.code == _selectedCurrency,
-          orElse: () => curs.first,
-        );
-        _selectedCurrency = cur.code;
-        _rateCtrl.text = ThousandSeparatorInputFormatter.formatRawString(
-          cur.rateToBase.toString(),
-        );
+      if (curs.isNotEmpty) {
+        if (widget.existing == null) {
+          final defCur = curs.firstWhere(
+            (c) => c.isDefault,
+            orElse: () => curs.first,
+          );
+          _selectedCurrency = defCur.code;
+          _selectedSymbol = defCur.symbol;
+          _rateCtrl.text = ThousandSeparatorInputFormatter.formatRawString(
+            defCur.rateToBase.toString(),
+          );
+        } else {
+          final cur = curs.firstWhere(
+            (c) => c.code == _selectedCurrency,
+            orElse: () => curs.first,
+          );
+          _selectedSymbol = cur.symbol;
+        }
       }
       _loading = false;
     });
@@ -222,56 +229,22 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                     },
                   ),
                   const SizedBox(height: CommonStyle.gapMd),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: TextField(
-                          controller: _amountCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: [ThousandSeparatorInputFormatter()],
-                          decoration: const InputDecoration(
-                            labelText: 'Số tiền (giữ cả số lẻ)',
-                            hintText: 'vd: 150,000.5',
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                      const SizedBox(width: CommonStyle.gapSm),
-                      Expanded(
-                        flex: 2,
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _selectedCurrency,
-                          decoration: const InputDecoration(labelText: 'Tiền'),
-                          items: _currencies
-                              .map(
-                                (c) => DropdownMenuItem(
-                                  value: c.code,
-                                  child: Text('${c.code} (${c.symbol})'),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            if (val == null) return;
-                            final cur = _currencies.firstWhere(
-                              (c) => c.code == val,
-                            );
-                            setState(() {
-                              _selectedCurrency = val;
-                              _rateCtrl.text =
-                                  ThousandSeparatorInputFormatter.formatRawString(
-                                cur.rateToBase.toString(),
-                              );
-                            });
-                          },
-                        ),
-                      ),
-                    ],
+                  TextField(
+                    controller: _amountCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [ThousandSeparatorInputFormatter()],
+                    decoration: InputDecoration(
+                      labelText: 'Số tiền ($_selectedCurrency)',
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      hintText: 'vd: 150,000.5',
+                      suffixText: _selectedSymbol,
+                    ),
+                    onChanged: (_) => setState(() {}),
                   ),
                   if (_selectedCurrency != 'VND') ...[
-                    const SizedBox(height: CommonStyle.gapSm),
+                    const SizedBox(height: CommonStyle.gapMd),
                     TextField(
                       controller: _rateCtrl,
                       keyboardType: const TextInputType.numberWithOptions(
@@ -280,6 +253,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                       inputFormatters: [ThousandSeparatorInputFormatter()],
                       decoration: InputDecoration(
                         labelText: 'Tỷ giá 1 $_selectedCurrency → VND',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         helperText: _previewBaseAmount != null
                             ? 'Quy đổi: ${MoneyMath.formatDecimal(_previewBaseAmount!, symbol: '₫')}'
                             : null,
@@ -287,10 +261,13 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                       onChanged: (_) => setState(() {}),
                     ),
                   ],
-                  const SizedBox(height: CommonStyle.gapSm),
+                  const SizedBox(height: CommonStyle.gapMd),
                   DropdownButtonFormField<int>(
                     initialValue: _selectedCategoryId,
-                    decoration: const InputDecoration(labelText: 'Danh mục'),
+                    decoration: const InputDecoration(
+                      labelText: 'Danh mục',
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                    ),
                     items: filteredCats
                         .map(
                           (c) => DropdownMenuItem(
@@ -315,23 +292,35 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                     onChanged: (val) =>
                         setState(() => _selectedCategoryId = val),
                   ),
-                  const SizedBox(height: CommonStyle.gapSm),
+                  const SizedBox(height: CommonStyle.gapMd),
                   TextField(
                     controller: _noteCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Ghi chú (tìm kiếm nhanh bằng từ khóa)',
+                      labelText: 'Ghi chú',
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
                       hintText: 'vd: Cà phê sáng, Tiền nhà tháng 12...',
                     ),
                   ),
-                  const SizedBox(height: CommonStyle.gapSm),
+                  const SizedBox(height: CommonStyle.gapMd),
                   OutlinedButton.icon(
                     onPressed: _pickDateTime,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      side: BorderSide(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.darkBorder
+                            : AppColors.lightBorder,
+                      ),
+                    ),
                     icon: const Icon(Icons.calendar_today, size: 18),
                     label: Text(
                       DateFormat('dd/MM/yyyy HH:mm').format(_selectedDate),
                     ),
                   ),
-                  const SizedBox(height: CommonStyle.gapMd),
+                  const SizedBox(height: CommonStyle.gapLg),
                   FilledButton(
                     onPressed: _saving ? null : _save,
                     style: CommonStyle.primaryButtonStyle(context),

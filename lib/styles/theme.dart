@@ -65,14 +65,22 @@ class AppTheme {
           horizontal: 14,
           vertical: 12,
         ),
+        hintStyle: const TextStyle(color: Colors.black38),
       ),
     );
   }
 
   static ThemeData dark() {
+    const darkTealSurface = Color(0xFF0F3D39);
     const colorScheme = ColorScheme.dark(
-      primary: AppColors.primaryLight,
-      secondary: AppColors.primary,
+      primary: AppColors.primary,
+      onPrimary: Colors.white,
+      primaryContainer: darkTealSurface,
+      onPrimaryContainer: Colors.white,
+      secondary: AppColors.primaryLight,
+      onSecondary: Colors.white,
+      secondaryContainer: darkTealSurface,
+      onSecondaryContainer: Colors.white,
       surface: AppColors.darkSurface,
       error: AppColors.expense,
     );
@@ -80,6 +88,52 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.darkBg,
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: darkTealSurface,
+        foregroundColor: Colors.white,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: AppColors.darkSurface,
+        indicatorColor: darkTealSurface,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: Color(0xFF5EEAD4));
+          }
+          return const IconThemeData(color: Colors.white70);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF5EEAD4),
+            );
+          }
+          return const TextStyle(fontSize: 12, color: Colors.white70);
+        }),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          textStyle: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return Colors.white;
+            return Colors.white70;
+          }),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return AppColors.primary;
+            return AppColors.darkSurface;
+          }),
+        ),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.darkBg,
         surfaceTintColor: Colors.transparent,
@@ -116,6 +170,7 @@ class AppTheme {
           horizontal: 14,
           vertical: 12,
         ),
+        hintStyle: const TextStyle(color: Colors.white38),
       ),
     );
   }

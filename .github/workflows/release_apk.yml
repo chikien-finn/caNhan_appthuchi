@@ -1,15 +1,12 @@
 name: Build & Release Android APK
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Tên phiên bản (vd: 1.0.1)'
+        description: 'Tên phiên bản (vd: 1.0.8)'
         required: true
-        default: '1.0.1'
+        default: '1.0.8'
 
 permissions:
   contents: write

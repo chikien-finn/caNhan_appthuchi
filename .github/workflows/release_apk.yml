@@ -1,0 +1,87 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Tên phiên bản (vd: 1.0.1)'
+        required: true
+        default: '1.0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build_release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Determine version & build number
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          else
+            VERSION="${{ github.event.inputs.version }}"
+            TAG="v${VERSION}"
+          fi
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 1))
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run unit tests
+        run: flutter test
+
+      - name: Build Android arm64 APK
+        run: |
+          flutter build apk --release \
+            --target-platform android-arm64 \
+            --no-tree-shake-icons \
+            --build-name=${{ steps.meta.outputs.version }} \
+            --build-number=${{ steps.meta.outputs.build_number }}
+
+      - name: Prepare release artifacts
+        run: |
+          mkdir -p release_assets
+          cp build/app/outputs/flutter-apk/app-release.apk release_assets/SoThuChi-arm64.apk
+          cat <<EOF > release_assets/version.json
+          {
+            "version": "${{ steps.meta.outputs.version }}",
+            "buildNumber": ${{ steps.meta.outputs.build_number }},
+            "apkUrl": "https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/SoThuChi-arm64.apk",
+            "notes": "Phiên bản ${{ steps.meta.outputs.version }} (build ${{ steps.meta.outputs.build_number }})"
+          }
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Sổ Thu Chi ${{ steps.meta.outputs.tag }}
+          body: "Bản cập nhật tự động từ GitHub Actions (build ${{ steps.meta.outputs.build_number }})."
+          files: |
+            release_assets/SoThuChi-arm64.apk
+            release_assets/version.json

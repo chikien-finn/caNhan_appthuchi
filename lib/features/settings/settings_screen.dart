@@ -1,0 +1,422 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/math/money_math.dart';
+import '../../core/providers/app_providers.dart';
+import '../../core/update/update_dialog.dart';
+import '../../core/update/update_service.dart';
+import '../../data/models/category_model.dart';
+import '../../data/models/currency_model.dart';
+import '../../styles/index.dart';
+
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  List<CurrencyModel> _currencies = [];
+  List<CategoryModel> _categories = [];
+  bool _pinEnabled = false;
+  bool _bioEnabled = false;
+  bool _canUseBio = false;
+  bool _checkingUpdate = false;
+  String _appVersion = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final lock = ref.read(lockServiceProvider);
+    final results = await Future.wait([
+      ref.read(currencyRepoProvider).getAll(),
+      ref.read(categoryRepoProvider).getAll(),
+      lock.isLockEnabled(),
+      lock.isBiometricEnabled(),
+      lock.canUseBiometrics(),
+      UpdateService.checkForUpdate(),
+    ]);
+    if (!mounted) return;
+    final updateInfo = results[5] as UpdateCheckResult;
+    setState(() {
+      _currencies = results[0] as List<CurrencyModel>;
+      _categories = results[1] as List<CategoryModel>;
+      _pinEnabled = results[2] as bool;
+      _bioEnabled = results[3] as bool;
+      _canUseBio = results[4] as bool;
+      _appVersion =
+          'v${updateInfo.currentVersion} (build ${updateInfo.currentBuildNumber})';
+    });
+  }
+
+  Future<void> _addOrEditCurrency([CurrencyModel? existing]) async {
+    final codeCtrl = TextEditingController(text: existing?.code ?? '');
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final symbolCtrl = TextEditingController(text: existing?.symbol ?? '');
+    final rateCtrl = TextEditingController(
+      text: existing?.rateToBase.toString() ?? '',
+    );
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(existing == null ? 'Thêm tiền tệ' : 'Sửa tỷ giá ${existing.code}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: codeCtrl,
+              enabled: existing == null,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Mã tiền tệ (vd: SGD, KRW)',
+              ),
+            ),
+            const SizedBox(height: CommonStyle.gapSm),
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Tên tiền tệ'),
+            ),
+            const SizedBox(height: CommonStyle.gapSm),
+            TextField(
+              controller: symbolCtrl,
+              decoration: const InputDecoration(labelText: 'Ký hiệu (vd: S\$, ₩)'),
+            ),
+            const SizedBox(height: CommonStyle.gapSm),
+            TextField(
+              controller: rateCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Tỷ giá quy đổi về VND',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true) return;
+    final code = codeCtrl.text.trim().toUpperCase();
+    final rate = MoneyMath.tryParse(rateCtrl.text);
+    if (code.isEmpty || rate == null || rate <= Decimal.zero) return;
+
+    await ref.read(currencyRepoProvider).upsert(
+          CurrencyModel(
+            code: code,
+            name: nameCtrl.text.trim().isEmpty ? code : nameCtrl.text.trim(),
+            symbol:
+                symbolCtrl.text.trim().isEmpty ? code : symbolCtrl.text.trim(),
+            rateToBase: rate,
+            isDefault: existing?.isDefault ?? false,
+          ),
+        );
+    _load();
+  }
+
+  Future<void> _addCategory() async {
+    final nameCtrl = TextEditingController();
+    TransactionType type = TransactionType.expense;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Thêm danh mục mới'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<TransactionType>(
+                initialValue: type,
+                decoration: const InputDecoration(labelText: 'Loại'),
+                items: TransactionType.values
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDlg(() => type = v);
+                },
+              ),
+              const SizedBox(height: CommonStyle.gapSm),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Tên danh mục'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Thêm'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (ok != true) return;
+    final name = nameCtrl.text.trim();
+    if (name.isEmpty) return;
+
+    await ref.read(categoryRepoProvider).insert(
+          CategoryModel(
+            name: name,
+            type: type,
+            iconCode: Icons.label_outline.codePoint,
+            colorValue: type == TransactionType.income ? 0xFF16A34A : 0xFF0F766E,
+          ),
+        );
+    ref.read(dataVersionProvider.notifier).state++;
+    _load();
+  }
+
+  Future<void> _setupPin() async {
+    final pinCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Đặt mã PIN 4 số'),
+        content: TextField(
+          controller: pinCtrl,
+          keyboardType: TextInputType.number,
+          maxLength: 4,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Nhập 4 chữ số'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xác nhận'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true) return;
+    final pin = pinCtrl.text.trim();
+    if (pin.length != 4 || int.tryParse(pin) == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PIN phải gồm đúng 4 chữ số')),
+        );
+      }
+      return;
+    }
+
+    await ref.read(lockServiceProvider).setPin(pin);
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final themeMode = ref.watch(themeModeProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Cài đặt')),
+      body: ListView(
+        padding: CommonStyle.screenPadding,
+        children: [
+          const Text('Giao diện', style: CommonStyle.sectionTitle),
+          const SizedBox(height: CommonStyle.gapXs),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(CommonStyle.cardPadding),
+              child: SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: ThemeMode.system,
+                    label: Text('Hệ thống'),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.light,
+                    label: Text('Sáng'),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.dark,
+                    label: Text('Tối'),
+                  ),
+                ],
+                selected: {themeMode},
+                onSelectionChanged: (set) {
+                  ref.read(themeModeProvider.notifier).setMode(set.first);
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: CommonStyle.gapLg),
+          const Text('Bảo mật ứng dụng', style: CommonStyle.sectionTitle),
+          const SizedBox(height: CommonStyle.gapXs),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  title: const Text('Khóa ứng dụng bằng PIN 4 số'),
+                  value: _pinEnabled,
+                  onChanged: (v) async {
+                    if (v) {
+                      await _setupPin();
+                    } else {
+                      await ref.read(lockServiceProvider).disablePin();
+                      _load();
+                    }
+                  },
+                ),
+                if (_pinEnabled && _canUseBio)
+                  SwitchListTile(
+                    title: const Text('Mở khóa bằng Vân tay / Sinh trắc học'),
+                    value: _bioEnabled,
+                    onChanged: (v) async {
+                      await ref
+                          .read(lockServiceProvider)
+                          .setBiometricEnabled(v);
+                      _load();
+                    },
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: CommonStyle.gapLg),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Tiền tệ & Tỷ giá', style: CommonStyle.sectionTitle),
+              TextButton.icon(
+                onPressed: () => _addOrEditCurrency(),
+                icon: const Icon(Icons.add),
+                label: const Text('Thêm'),
+              ),
+            ],
+          ),
+          Card(
+            child: Column(
+              children: _currencies.map((c) {
+                return ListTile(
+                  title: Text('${c.code} - ${c.name} (${c.symbol})'),
+                  subtitle: Text(
+                    c.isDefault
+                        ? 'Tiền tệ mặc định'
+                        : '1 ${c.code} = ${MoneyMath.formatDecimal(c.rateToBase, symbol: '₫')}',
+                  ),
+                  trailing: c.isDefault
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => _addOrEditCurrency(c),
+                        ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: CommonStyle.gapLg),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Danh mục Thu / Chi', style: CommonStyle.sectionTitle),
+              TextButton.icon(
+                onPressed: _addCategory,
+                icon: const Icon(Icons.add),
+                label: const Text('Thêm'),
+              ),
+            ],
+          ),
+          Card(
+            child: Column(
+              children: _categories.map((cat) {
+                return ListTile(
+                  leading: Icon(
+                    IconData(cat.iconCode, fontFamily: 'MaterialIcons'),
+                    color: Color(cat.colorValue),
+                  ),
+                  title: Text(cat.name),
+                  subtitle: Text(cat.type.label),
+                  trailing: cat.isSystem
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            if (cat.id != null) {
+                              await ref
+                                  .read(categoryRepoProvider)
+                                  .delete(cat.id!);
+                              ref.read(dataVersionProvider.notifier).state++;
+                              _load();
+                            }
+                          },
+                        ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: CommonStyle.gapLg),
+          const Text('Ứng dụng & Cập nhật', style: CommonStyle.sectionTitle),
+          const SizedBox(height: CommonStyle.gapXs),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.system_update_outlined),
+              title: const Text('Kiểm tra bản cập nhật mới'),
+              subtitle: Text(
+                _appVersion.isEmpty ? 'Đang kiểm tra...' : 'Hiện tại: $_appVersion',
+              ),
+              trailing: _checkingUpdate
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.chevron_right),
+              onTap: _checkingUpdate ? null : _handleCheckUpdate,
+            ),
+          ),
+          const SizedBox(height: 36),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleCheckUpdate() async {
+    setState(() => _checkingUpdate = true);
+    final res = await UpdateService.checkForUpdate();
+    if (!mounted) return;
+    setState(() => _checkingUpdate = false);
+
+    if (res.availableUpdate != null) {
+      await UpdateDialog.show(
+        context,
+        info: res.availableUpdate!,
+        currentVersion: res.currentVersion,
+      );
+    } else if (res.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.errorMessage!)),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bạn đang dùng phiên bản mới nhất'),
+        ),
+      );
+    }
+  }
+}

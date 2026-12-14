@@ -11,9 +11,15 @@ class LockService {
 
   final LocalAuthentication _localAuth = LocalAuthentication();
 
-  Future<bool> isLockEnabled() async {
+  Future<bool> isPinEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_keyPinEnabled) ?? false;
+  }
+
+  Future<bool> isLockEnabled() async {
+    final pin = await isPinEnabled();
+    final bio = await isBiometricEnabled();
+    return pin || bio;
   }
 
   Future<bool> isBiometricEnabled() async {
@@ -30,7 +36,6 @@ class LockService {
   Future<void> disablePin() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyPinEnabled, false);
-    await prefs.setBool(_keyBioEnabled, false);
     await prefs.remove(_keyPinHash);
   }
 
@@ -50,20 +55,29 @@ class LockService {
     try {
       final supported = await _localAuth.isDeviceSupported();
       final canCheck = await _localAuth.canCheckBiometrics;
-      return supported && canCheck;
+      if (!supported || !canCheck) return false;
+      final available = await _localAuth.getAvailableBiometrics();
+      return available.isNotEmpty;
     } catch (_) {
       return false;
     }
   }
 
-  Future<bool> authenticateBiometric() async {
+  Future<({bool success, String? error})> authenticateBiometricWithResult() async {
     try {
-      return await _localAuth.authenticate(
+      final ok = await _localAuth.authenticate(
         localizedReason: 'Xác thực để mở khóa Sổ Thu Chi',
+        biometricOnly: false,
       );
-    } catch (_) {
-      return false;
+      return (success: ok, error: null);
+    } catch (e) {
+      return (success: false, error: e.toString());
     }
+  }
+
+  Future<bool> authenticateBiometric() async {
+    final res = await authenticateBiometricWithResult();
+    return res.success;
   }
 
   String _hashPin(String pin) {

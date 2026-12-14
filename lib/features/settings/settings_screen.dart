@@ -37,7 +37,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final results = await Future.wait([
       ref.read(currencyRepoProvider).getAll(),
       ref.read(categoryRepoProvider).getAll(),
-      lock.isLockEnabled(),
+      lock.isPinEnabled(),
       lock.isBiometricEnabled(),
       lock.canUseBiometrics(),
       UpdateService.checkForUpdate(),
@@ -283,16 +283,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     }
                   },
                 ),
-                if (_pinEnabled && _canUseBio)
+                if (_canUseBio)
                   SwitchListTile(
                     title: const Text('Mở khóa bằng Vân tay / Sinh trắc học'),
+                    subtitle: const Text('Có thể bật riêng mà không cần mã PIN'),
                     value: _bioEnabled,
-                    onChanged: (v) async {
-                      await ref
-                          .read(lockServiceProvider)
-                          .setBiometricEnabled(v);
-                      _load();
-                    },
+                    onChanged: (v) => _toggleBiometric(v),
                   ),
               ],
             ),
@@ -393,6 +389,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _toggleBiometric(bool enable) async {
+    final lock = ref.read(lockServiceProvider);
+    if (!enable) {
+      await lock.setBiometricEnabled(false);
+      await _load();
+      return;
+    }
+    final res = await lock.authenticateBiometricWithResult();
+    if (!mounted) return;
+    if (res.success) {
+      await lock.setBiometricEnabled(true);
+      await _load();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            res.error ?? 'Chưa xác thực được sinh trắc học, không thể bật',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _handleCheckUpdate() async {

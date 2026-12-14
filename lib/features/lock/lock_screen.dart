@@ -16,20 +16,23 @@ class LockScreen extends ConsumerStatefulWidget {
 class _LockScreenState extends ConsumerState<LockScreen> {
   String _pin = '';
   String? _error;
+  bool _pinEnabled = true;
   bool _bioAvailable = false;
 
   @override
   void initState() {
     super.initState();
-    _tryBiometricOnStart();
+    _initLockOptions();
   }
 
-  Future<void> _tryBiometricOnStart() async {
+  Future<void> _initLockOptions() async {
     final lock = ref.read(lockServiceProvider);
+    final pinEnabled = await lock.isPinEnabled();
     final bioEnabled = await lock.isBiometricEnabled();
     final canBio = await lock.canUseBiometrics();
     if (!mounted) return;
     setState(() {
+      _pinEnabled = pinEnabled;
       _bioAvailable = bioEnabled && canBio;
     });
     if (_bioAvailable) {
@@ -37,6 +40,8 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       if (ok && mounted) {
         widget.onUnlocked();
       }
+    } else if (!pinEnabled && mounted) {
+      widget.onUnlocked();
     }
   }
 
@@ -81,40 +86,63 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               const SizedBox(height: CommonStyle.gapMd),
               const Text('Mở khóa Sổ Thu Chi', style: LockStyle.title),
               const SizedBox(height: CommonStyle.gapXs),
-              const Text('Nhập mã PIN 4 số để tiếp tục', style: LockStyle.subtitle),
+              Text(
+                _pinEnabled
+                    ? 'Nhập mã PIN 4 số để tiếp tục'
+                    : 'Xác thực vân tay hoặc mật khẩu thiết bị để tiếp tục',
+                style: LockStyle.subtitle,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: CommonStyle.gapLg),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (i) {
-                  return Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 10),
-                    width: 16,
-                    height: 16,
-                    decoration: LockStyle.pinDotDecoration(context, i < _pin.length),
-                  );
-                }),
-              ),
-              const SizedBox(height: CommonStyle.gapMd),
-              SizedBox(
-                height: 22,
-                child: _error != null
-                    ? Text(_error!, style: LockStyle.errorText)
-                    : null,
-              ),
-              const SizedBox(height: CommonStyle.gapMd),
-              _buildKeypad(),
+              if (_pinEnabled) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(4, (i) {
+                    return Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 10),
+                      width: 16,
+                      height: 16,
+                      decoration: LockStyle.pinDotDecoration(
+                        context,
+                        i < _pin.length,
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: CommonStyle.gapMd),
+                SizedBox(
+                  height: 22,
+                  child: _error != null
+                      ? Text(_error!, style: LockStyle.errorText)
+                      : null,
+                ),
+                const SizedBox(height: CommonStyle.gapMd),
+                _buildKeypad(),
+              ],
               if (_bioAvailable) ...[
                 const SizedBox(height: CommonStyle.gapMd),
-                TextButton.icon(
-                  onPressed: () async {
-                    final ok = await ref
-                        .read(lockServiceProvider)
-                        .authenticateBiometric();
-                    if (ok && mounted) widget.onUnlocked();
-                  },
-                  icon: const Icon(Icons.fingerprint),
-                  label: const Text('Dùng sinh trắc học'),
-                ),
+                if (_pinEnabled)
+                  TextButton.icon(
+                    onPressed: () async {
+                      final ok = await ref
+                          .read(lockServiceProvider)
+                          .authenticateBiometric();
+                      if (ok && mounted) widget.onUnlocked();
+                    },
+                    icon: const Icon(Icons.fingerprint),
+                    label: const Text('Dùng sinh trắc học'),
+                  )
+                else
+                  FilledButton.icon(
+                    onPressed: () async {
+                      final ok = await ref
+                          .read(lockServiceProvider)
+                          .authenticateBiometric();
+                      if (ok && mounted) widget.onUnlocked();
+                    },
+                    icon: const Icon(Icons.fingerprint),
+                    label: const Text('Mở khóa bằng Sinh trắc học'),
+                  ),
               ],
             ],
           ),

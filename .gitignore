@@ -49,3 +49,5 @@ app.*.map.json
 *.jks
 *.keystore
 .keystore_base64.tmp
+.github_token
+/release_assets/

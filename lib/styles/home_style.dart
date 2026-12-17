@@ -49,4 +49,16 @@ class HomeStyle {
       borderRadius: BorderRadius.circular(12),
     );
   }
+
+  static BoxDecoration scanDropzoneDecoration(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return BoxDecoration(
+      color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+        color: AppColors.primary.withValues(alpha: 0.45),
+        width: 1.5,
+      ),
+    );
+  }
 }

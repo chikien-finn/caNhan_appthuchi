@@ -11,6 +11,7 @@ import '../../data/models/category_model.dart';
 import '../../data/models/transaction_model.dart';
 import '../../styles/index.dart';
 import 'add_transaction_sheet.dart';
+import 'bank_scan_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -141,6 +142,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       context: context,
       isScrollControlled: true,
       builder: (_) => AddTransactionSheet(existing: existing),
+    );
+    if (changed == true) {
+      _loadInitial();
+    }
+  }
+
+  Future<void> _openBankScan() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const BankScanScreen()),
     );
     if (changed == true) {
       _loadInitial();
@@ -314,10 +324,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openEditor(),
-        icon: const Icon(Icons.add),
-        label: const Text('Ghi chép'),
+      floatingActionButton: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingActionButton.extended(
+            heroTag: 'scan_fab',
+            onPressed: _openBankScan,
+            icon: const Icon(Icons.document_scanner_outlined),
+            label: const Text('Quét ảnh'),
+          ),
+          const SizedBox(width: 10),
+          FloatingActionButton.extended(
+            heroTag: 'add_fab',
+            onPressed: () => _openEditor(),
+            icon: const Icon(Icons.add),
+            label: const Text('Ghi chép'),
+          ),
+        ],
       ),
       body: Column(
         children: [

@@ -8,6 +8,7 @@ import '../../data/repositories/category_repository.dart';
 import '../../data/repositories/currency_repository.dart';
 import '../../data/repositories/salary_repository.dart';
 import '../../data/repositories/transaction_repository.dart';
+import '../../features/transactions/bank_scan_service.dart';
 import '../security/lock_service.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -40,6 +41,9 @@ final salaryRepoProvider = Provider<SalaryRepository>(
 );
 
 final lockServiceProvider = Provider<LockService>((ref) => LockService());
+
+final bankScanServiceProvider =
+    Provider<BankScanService>((ref) => BankScanService());
 
 /// Counter tăng lên mỗi khi dữ liệu giao dịch / ngân sách / tiền tệ thay đổi để các tab tự đồng bộ.
 final dataVersionProvider = StateProvider<int>((ref) => 0);

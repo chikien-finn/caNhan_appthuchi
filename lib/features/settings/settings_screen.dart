@@ -26,6 +26,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _canUseBio = false;
   bool _checkingUpdate = false;
   String _appVersion = '';
+  bool _hasGeminiKey = false;
+  String _geminiKeyPreview = '';
 
   @override
   void initState() {
@@ -42,9 +44,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       lock.isBiometricEnabled(),
       lock.canUseBiometrics(),
       UpdateService.checkForUpdate(),
+      ref.read(bankScanServiceProvider).getApiKey(),
     ]);
     if (!mounted) return;
     final updateInfo = results[5] as UpdateCheckResult;
+    final geminiKey = results[6] as String;
     setState(() {
       _currencies = results[0] as List<CurrencyModel>;
       _categories = results[1] as List<CategoryModel>;
@@ -53,6 +57,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _canUseBio = results[4] as bool;
       _appVersion =
           'v${updateInfo.currentVersion} (build ${updateInfo.currentBuildNumber})';
+      _hasGeminiKey = geminiKey.isNotEmpty;
+      _geminiKeyPreview = geminiKey.length > 8
+          ? '${geminiKey.substring(0, 4)}...${geminiKey.substring(geminiKey.length - 4)}'
+          : (geminiKey.isNotEmpty ? '••••' : '');
     });
   }
 
@@ -409,6 +417,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: CommonStyle.gapLg),
+          const Text('Quét ảnh chuyển khoản (AI)', style: CommonStyle.sectionTitle),
+          const SizedBox(height: CommonStyle.gapXs),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('Gemini API Key'),
+              subtitle: Text(
+                _hasGeminiKey
+                    ? 'Đã cấu hình ($_geminiKeyPreview)'
+                    : 'Chưa cấu hình — lấy miễn phí tại aistudio.google.com',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _editGeminiApiKey,
+            ),
+          ),
+          const SizedBox(height: CommonStyle.gapLg),
           const Text('Cập nhật', style: CommonStyle.sectionTitle),
           const SizedBox(height: CommonStyle.gapXs),
           Card(
@@ -488,5 +512,73 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _editGeminiApiKey() async {
+    final current = await ref.read(bankScanServiceProvider).getApiKey();
+    if (!mounted) return;
+    final ctrl = TextEditingController(text: current);
+    bool obscure = true;
+
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Cấu hình Gemini API Key'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Tạo key miễn phí tại aistudio.google.com/apikey. Key chỉ lưu trên máy và chỉ dùng để đọc ảnh giao dịch, không liên kết tài khoản ngân hàng.',
+                style: CommonStyle.subtleCaption,
+              ),
+              const SizedBox(height: CommonStyle.gapSm),
+              TextField(
+                controller: ctrl,
+                obscureText: obscure,
+                decoration: InputDecoration(
+                  labelText: 'AIza...',
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: () => setDlg(() => obscure = !obscure),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            if (current.isNotEmpty)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, ''),
+                child: const Text('Xóa key'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+              child: const Text('Lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved == null) return;
+    await ref.read(bankScanServiceProvider).setApiKey(saved);
+    if (!mounted) return;
+    await _load();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved.isEmpty ? 'Đã xóa Gemini API Key' : 'Đã lưu Gemini API Key',
+        ),
+      ),
+    );
   }
 }
